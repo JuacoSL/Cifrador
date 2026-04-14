@@ -1,0 +1,380 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Cifrador</title>
+
+<link rel="icon" href="https://cdn-icons-png.flaticon.com/512/3064/3064197.png">
+
+<script src="https://cdn.jsdelivr.net/npm/qrcode/build/qrcode.min.js"></script>
+<script src="https://unpkg.com/html5-qrcode"></script>
+
+<style>
+
+* { box-sizing: border-box; }
+
+body {
+    margin:0;
+    font-family:-apple-system, BlinkMacSystemFont, sans-serif;
+    background:#0f1115;
+    color:#fff;
+}
+
+.container {
+    width:100%;
+    max-width:420px;
+    margin:auto;
+    padding:16px;
+}
+
+.card {
+    background:#181c23;
+    padding:16px;
+    border-radius:16px;
+    margin-bottom:16px;
+    box-shadow:0 4px 12px rgba(0,0,0,0.3);
+}
+
+input, select {
+    width:100%;
+    padding:14px;
+    margin:6px 0;
+    border:none;
+    border-radius:12px;
+    font-size:16px;
+    background:#222833;
+    color:white;
+}
+
+button {
+    width:100%;
+    padding:14px;
+    margin-top:10px;
+    border:none;
+    border-radius:12px;
+    font-size:16px;
+    font-weight:600;
+    background:#2563eb;
+    color:white;
+}
+
+button:active { transform:scale(0.97); }
+
+h1,h2,h3 { text-align:center; }
+
+#codeOutput {
+    word-break:break-all;
+    text-align:center;
+    margin-bottom:10px;
+}
+
+#result {
+    background:#111;
+    padding:12px;
+    border-radius:10px;
+    margin-top:10px;
+    text-align:center;
+    word-break:break-word;
+    letter-spacing:1px;
+}
+
+canvas {
+    width:100% !important;
+    display:block;
+}
+
+#reader {
+    width:100% !important;
+}
+
+.hidden { display:none; }
+
+</style>
+</head>
+
+<body>
+
+<div class="container">
+
+<!-- LOGIN -->
+<div id="loginScreen" class="card">
+    <h2>🔐 Cifrador</h2>
+
+    <select id="userSelect" onchange="checkUser()">
+        <option value="">Selecciona usuario</option>
+        <option value="juaco">Juaco</option>
+        <option value="yael">Yael</option>
+    </select>
+
+    <div id="loginBox" class="hidden">
+        <input id="loginPass" placeholder="Ingresa tu contraseña">
+    </div>
+
+    <div id="createBox" class="hidden">
+        <input id="newPass" placeholder="Crea contraseña">
+        <input id="repeatPass" placeholder="Repite contraseña">
+    </div>
+
+    <button onclick="handleLogin()">Continuar</button>
+    <p id="loginError"></p>
+</div>
+
+<!-- INTRO -->
+<div id="introScreen" class="card hidden">
+    <h2>📖 Cómo usar</h2>
+    <p>
+    🔐 Envía mensajes secretos<br><br>
+    ✏️ Texto → se cifra<br>
+    ❤️ Botones → acciones<br><br>
+    🔒 Si usas contraseña, envíala aparte
+    </p>
+    <button onclick="enterApp()">Entrar</button>
+</div>
+
+<!-- APP -->
+<div id="appScreen" class="hidden">
+
+<h1>Cifrador</h1>
+
+<div class="card">
+    <h3>Texto secreto</h3>
+    <input id="msgInput" placeholder="Escribe mensaje">
+    <input id="msgPass" placeholder="Contraseña opcional">
+    <button onclick="generateText()">Generar código</button>
+</div>
+
+<div class="card">
+    <h3>Códigos rápidos</h3>
+    <button onclick="generateQuick('BESO')">💋 Beso</button>
+    <button onclick="generateQuick('PLATA')">💰 Dinero</button>
+    <button onclick="generateQuick('ID')">✅ Soy yo</button>
+</div>
+
+<div class="card">
+    <h3>Código generado</h3>
+    <p id="codeOutput"></p>
+    <canvas id="qrCanvas"></canvas>
+    <button onclick="copyCode()">📋 Copiar</button>
+    <button onclick="shareCode()">📤 Compartir QR</button>
+</div>
+
+<div class="card">
+    <h3>Leer código</h3>
+    <input id="codeInput" placeholder="Pega código">
+    <input id="codePass" placeholder="Contraseña si tiene">
+    <button onclick="readCode()">Descifrar</button>
+    <div id="result"></div>
+</div>
+
+<div class="card">
+    <h3>Escanear QR</h3>
+    <div id="reader"></div>
+    <input type="file" accept="image/*" onchange="readImage(event)">
+</div>
+
+</div>
+
+</div>
+
+<script>
+
+// LOGIN
+function checkUser(){
+    let user=userSelect.value;
+    loginBox.classList.add("hidden");
+    createBox.classList.add("hidden");
+
+    if(!user) return;
+
+    let saved=localStorage.getItem("pass_"+user);
+    saved?loginBox.classList.remove("hidden"):createBox.classList.remove("hidden");
+}
+
+function handleLogin(){
+    let user=userSelect.value;
+    let saved=localStorage.getItem("pass_"+user);
+
+    if(!user) return showError("Selecciona usuario");
+
+    if(!saved){
+        if(!newPass.value||!repeatPass.value)
+            return showError("Completa ambos campos");
+
+        if(newPass.value!==repeatPass.value)
+            return showError("Las contraseñas no coinciden");
+
+        localStorage.setItem("pass_"+user,newPass.value);
+
+        showError("Contraseña creada. Ahora ingrésala");
+
+        createBox.classList.add("hidden");
+        loginBox.classList.remove("hidden");
+        return;
+    }
+
+    if(loginPass.value===saved){
+        loginScreen.classList.add("hidden");
+        introScreen.classList.remove("hidden");
+    } else showError("Contraseña incorrecta");
+}
+
+function showError(msg){ loginError.innerText=msg; }
+function enterApp(){ introScreen.classList.add("hidden"); appScreen.classList.remove("hidden"); }
+
+// CIFRADO
+const CLAVE="cifrador";
+
+const mapa={
+A:"12",B:"45",C:"83",D:"27",E:"91",F:"64",G:"38",
+H:"56",I:"77",J:"29",K:"10",L:"72",M:"33",N:"48",
+O:"65",P:"84",Q:"19",R:"50",S:"92",T:"11",
+U:"67",V:"23",W:"88",X:"41",Y:"60",Z:"75"
+};
+
+let mapaInv={};
+for(let k in mapa) mapaInv[mapa[k]]=k;
+
+function cifrar(msg){
+    msg=msg.toUpperCase().split("").reverse().join("");
+    let res="";
+
+    for(let c of msg){
+        if(/[0-9]/.test(c)) res+=c;
+        else if(mapa[c]) res+=mapa[c];
+        else if(c===" ") res+="00";
+        else return alert("Solo letras y números");
+    }
+
+    return res;
+}
+
+/* 🔥 DESCIFRADO CORREGIDO */
+function descifrar(msg){
+    let res="";
+    let i=0;
+
+    while(i<msg.length){
+        let par=msg.substring(i,i+2);
+
+        if(par==="00"){
+            res+=" ";
+            i+=2;
+        }
+        else if(mapaInv[par]){
+            res+=mapaInv[par];
+            i+=2;
+        }
+        else if(/[0-9]/.test(msg[i])){
+            res+=msg[i];
+            i+=1;
+        }
+        else{
+            res+="?";
+            i+=2;
+        }
+    }
+
+    return res.split("").reverse().join("");
+}
+
+// HASH
+function hash(str){
+    let h=0;
+    for(let i=0;i<str.length;i++){
+        h=(h<<5)-h+str.charCodeAt(i);
+        h|=0;
+    }
+    return Math.abs(h).toString(36).substring(0,4).toUpperCase();
+}
+
+// GENERAR
+function generateText(){
+    if(!msgInput.value) return alert("Escribe un mensaje");
+
+    let cif=cifrar(msgInput.value);
+    let firma=msgPass.value?hash(cif+msgPass.value+CLAVE):hash(cif+CLAVE);
+
+    showCode(`CAN.${cif}.${firma}`);
+
+    msgInput.value="";
+    msgPass.value="";
+}
+
+function generateQuick(tipo){
+    let base=Math.random().toString(36).substring(2,10).toUpperCase();
+    let firma=hash(tipo+CLAVE+base);
+    showCode(`CAN.${base}${firma}`);
+}
+
+function showCode(code){
+    codeOutput.innerText=code;
+    QRCode.toCanvas(qrCanvas,code);
+}
+
+// COPIAR
+function copyCode(){
+    navigator.clipboard.writeText(codeOutput.innerText);
+    alert("Código copiado");
+}
+
+// COMPARTIR
+function shareCode(){
+    qrCanvas.toBlob(async(blob)=>{
+        let file=new File([blob],"CAN.png",{type:"image/png"});
+        if(navigator.canShare && navigator.canShare({files:[file]})){
+            await navigator.share({files:[file],text:codeOutput.innerText});
+        } else alert("No soportado");
+    });
+}
+
+// LEER
+function readCode(){
+    let code=codeInput.value;
+    let pass=codePass.value;
+
+    if(!code) return showResult("Ingresa un código");
+
+    if(!code.startsWith("CAN"))
+        return showResult("Formato inválido");
+
+    let parts=code.split(".");
+
+    if(parts.length===3){
+        let cif=parts[1];
+        let firma=parts[2];
+
+        if(firma===hash(cif+CLAVE)||firma===hash(cif+pass+CLAVE))
+            return showResult(descifrar(cif));
+
+        return showResult("Contraseña incorrecta o código alterado");
+    }
+
+    showResult("Código no reconocido");
+}
+
+function showResult(txt){
+    result.innerText=txt;
+}
+
+// QR
+let scanner=new Html5Qrcode("reader");
+
+Html5Qrcode.getCameras().then(dev=>{
+    if(dev.length){
+        scanner.start(dev[0].id,{fps:10,qrbox:200},
+        txt=>{codeInput.value=txt;readCode();});
+    }
+});
+
+function readImage(e){
+    scanner.scanFile(e.target.files[0],true).then(txt=>{
+        codeInput.value=txt;
+        readCode();
+    });
+}
+
+</script>
+
+</body>
+</html>
